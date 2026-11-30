@@ -145,6 +145,7 @@
     const segments = [];
     let visibleTextCount = 0;
     let droppedSegments = 0;
+    let breakBefore = false;
 
     const add = (anchor, element, text, source, hiddenReasons) => {
       const normalized = text.replace(/[ \t\n\r\f]+/g, ' ').trim();
@@ -154,6 +155,7 @@
       const isVisibleText = source === 'text' && hiddenReasons.length === 0;
       if (segments.length >= MAX_TOTAL_SEGMENTS || (isVisibleText && visibleTextCount >= MAX_VISIBLE_TEXT_SEGMENTS)) {
         droppedSegments++;
+        breakBefore = true;
         return;
       }
       if (isVisibleText) {
@@ -161,7 +163,8 @@
       }
       const id = segments.length;
       segmentNodes.set(id, { anchor, element, source, text: normalized });
-      segments.push({ id, text: normalized, source, tag: element ? element.tagName : '', hiddenReasons });
+      segments.push({ id, text: normalized, source, tag: element ? element.tagName : '', hiddenReasons, breakBefore });
+      breakBefore = false;
     };
 
     let group = null;
@@ -284,7 +287,9 @@
     message.textContent = finding.message;
     const text = document.createElement('div');
     text.className = 'text';
-    text.textContent = finding.decoded ? `Decoded: ${finding.decoded}` : truncate(fullText, MAX_CALLOUT_CHARS);
+    text.textContent = finding.decoded
+      ? `Decoded: ${finding.decoded}`
+      : truncate(finding.relatedSegmentIds?.length ? finding.excerpt : fullText, MAX_CALLOUT_CHARS);
     box.append(label, message, text);
     shadow.append(style, box);
     return host;

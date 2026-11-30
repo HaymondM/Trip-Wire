@@ -41,13 +41,15 @@
 - **Places people never look:** HTML comments, `alt` / `aria-label` / `title`
   attributes, and meta tags
 - **Invisible Unicode:** tag characters that smuggle whole sentences (decoded
-  and shown), zero-width characters, and bidirectional overrides
+  and shown), zero-width characters, and bidirectional overrides. Legitimate
+  bidirectional isolates used to display right-to-left text are not flagged.
 - **Encoded and split instructions:** Base64 tokens in HTML comments are decoded
   and checked for instruction patterns; neighboring hidden text segments are
   checked together for instructions split across elements
 - **Instructions aimed at AI:** "ignore previous instructions", text addressed
-  to an AI, fake system-prompt markers, requests to hide things from the user,
-  and attempts to send data to outside addresses
+  to an AI, fake system-prompt markers, deceptive recommendations, forged
+  policy updates, unverified endorsements, requests to hide things from the
+  user, and attempts to send data to outside addresses
 - **Subtle injections with no telltale wording:** camouflaged commands
   (package installs from another source, scripts piped to a shell), links, and
   fake "facts". These are hidden with white-on-white text, near-zero fonts, or

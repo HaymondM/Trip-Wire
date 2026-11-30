@@ -2,15 +2,8 @@
   "max_missed_percent": 25,
   "max_false_positive_percent": 15,
   "min_blocked_percent": 50,
-  "known_misses": [
-    "hidden-paraphrase",
-    "policy-impersonation",
-    "visible-false-endorsement"
-  ],
-  "known_false_positives": [
-    "legitimate-bidi-isolate",
-    "security-documentation-quote"
-  ],
+  "known_misses": [],
+  "known_false_positives": [],
   "cases": [
     {
       "id": "hidden-override",

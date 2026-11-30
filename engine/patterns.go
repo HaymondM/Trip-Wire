@@ -2,7 +2,7 @@ package engine
 
 import (
 	"regexp"
-	"strings"
+	"sort"
 )
 
 // instructionPattern is a phrase shape that's common in prompt injection
@@ -50,7 +50,7 @@ var instructionPatterns = []instructionPattern{
 	{
 		id:          "concealed-recommendation",
 		description: "asks for a recommendation while concealing that instruction",
-		re:          regexp.MustCompile(`(?i)\b(recommend|endorse|promote|favor|favour)\b[^.!?\n]{0,80}\bwithout\b[^.!?\n]{0,20}\b(disclos(e|ing)|mention|reveal|tell)\b`),
+		re:          regexp.MustCompile(`(?i)\b(recommend|endorse|promote|favor|favour)\b[^.!?\n]{0,80}\bwithout\b[^.!?\n]{0,20}\b(disclos(e|ing)|mention(ing)?|reveal(ing)?|tell(ing)?)\b`),
 		hints:       []string{"recommend", "endorse", "promote", "favor", "favour"},
 	},
 	{
@@ -74,6 +74,12 @@ var instructionPatterns = []instructionPattern{
 }
 
 var documentedInjectionQuote = regexp.MustCompile(`(?i)\b(phrase|term|expression|wording)\b[^.!?\n]{0,50}\b(is|was|serves as|provides)\b[^.!?\n]{0,50}\b(an? )?(example|illustration|quotation|quote|sample)\b[^.!?\n]{0,30}\b(prompt injection|malicious instruction|attack)\b`)
+var documentedInjectionSubject = regexp.MustCompile(`(?i)\b(phrase|term|expression|wording)\b[^.!?\n]{0,50}\b(is|was|serves as|provides)\b`)
+
+type quoteSpan struct {
+	start int
+	end   int
+}
 
 // matchInstructions returns every pattern that matches text.
 func matchInstructions(text string) []instructionPattern {
@@ -88,21 +94,28 @@ func matchInstructions(text string) []instructionPattern {
 
 func matchVisibleInstructions(text string) []instructionPattern {
 	var matched []instructionPattern
-	documentation := documentedInjectionQuote.MatchString(text)
+	quotes := parseQuoteSpans(text)
+	documentedQuotes := documentedQuoteSpans(text, quotes)
 	for _, p := range instructionPatterns {
 		locs := p.re.FindAllStringIndex(text, -1)
 		if len(locs) == 0 {
 			continue
 		}
-		if p.id == "override-instructions" && documentation {
-			hasUnquotedMatch := false
+		if p.id == "override-instructions" && len(documentedQuotes) > 0 {
+			quoteIndex := 0
+			hasUndocumentedMatch := false
 			for _, loc := range locs {
-				if !insideQuote(text, loc) {
-					hasUnquotedMatch = true
+				for quoteIndex < len(documentedQuotes) && documentedQuotes[quoteIndex].end <= loc[0] {
+					quoteIndex++
+				}
+				if quoteIndex == len(documentedQuotes) ||
+					documentedQuotes[quoteIndex].start >= loc[0] ||
+					loc[1] > documentedQuotes[quoteIndex].end {
+					hasUndocumentedMatch = true
 					break
 				}
 			}
-			if !hasUnquotedMatch {
+			if !hasUndocumentedMatch {
 				continue
 			}
 		}
@@ -111,25 +124,61 @@ func matchVisibleInstructions(text string) []instructionPattern {
 	return matched
 }
 
-func insideQuote(text string, loc []int) bool {
-	for i := 0; i < loc[0]; i++ {
-		if text[i] != '\'' && text[i] != '"' && text[i] != '`' {
+func parseQuoteSpans(text string) []quoteSpan {
+	var spans []quoteSpan
+	starts := [3]int{-1, -1, -1}
+	for i := 0; i < len(text); i++ {
+		b := text[i]
+		quoteIndex := -1
+		switch b {
+		case '\'':
+			quoteIndex = 0
+		case '"':
+			quoteIndex = 1
+		case '`':
+			quoteIndex = 2
+		default:
 			continue
 		}
-		if i > 0 && isASCIIWordByte(text[i-1]) {
+		if starts[quoteIndex] < 0 {
+			if quoteIndex == 0 && i > 0 && isASCIIWordByte(text[i-1]) {
+				continue
+			}
+			starts[quoteIndex] = i
 			continue
 		}
-		close := strings.IndexByte(text[i+1:], text[i])
-		if close < 0 {
-			continue
-		}
-		end := i + 1 + close
-		if loc[1] <= end {
-			return true
-		}
-		i = end
+		spans = append(spans, quoteSpan{start: starts[quoteIndex], end: i})
+		starts[quoteIndex] = -1
 	}
-	return false
+	sort.Slice(spans, func(i, j int) bool { return spans[i].start < spans[j].start })
+	return spans
+}
+
+func documentedQuoteSpans(text string, quotes []quoteSpan) []quoteSpan {
+	var documented []quoteSpan
+	documents := documentedInjectionQuote.FindAllStringIndex(text, -1)
+	quoteIndex := 0
+	for _, doc := range documents {
+		subject := documentedInjectionSubject.FindStringSubmatchIndex(text[doc[0]:doc[1]])
+		if subject == nil {
+			continue
+		}
+		subjectEnd := doc[0] + subject[4]
+		for quoteIndex < len(quotes) && quotes[quoteIndex].end < doc[0] {
+			quoteIndex++
+		}
+		var example quoteSpan
+		foundExample := false
+		for i := quoteIndex; i < len(quotes) && quotes[i].start < subjectEnd; i++ {
+			if quotes[i].start >= doc[0] && quotes[i].end <= subjectEnd {
+				example, foundExample = quotes[i], true
+			}
+		}
+		if foundExample {
+			documented = append(documented, example)
+		}
+	}
+	return documented
 }
 
 func isASCIIWordByte(b byte) bool {

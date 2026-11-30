@@ -145,6 +145,7 @@
     const segments = [];
     let visibleTextCount = 0;
     let droppedSegments = 0;
+    let breakBefore = false;
 
     const add = (anchor, element, text, source, hiddenReasons) => {
       const normalized = text.replace(/[ \t\n\r\f]+/g, ' ').trim();
@@ -154,6 +155,7 @@
       const isVisibleText = source === 'text' && hiddenReasons.length === 0;
       if (segments.length >= MAX_TOTAL_SEGMENTS || (isVisibleText && visibleTextCount >= MAX_VISIBLE_TEXT_SEGMENTS)) {
         droppedSegments++;
+        breakBefore = true;
         return;
       }
       if (isVisibleText) {
@@ -161,7 +163,8 @@
       }
       const id = segments.length;
       segmentNodes.set(id, { anchor, element, source, text: normalized });
-      segments.push({ id, text: normalized, source, tag: element ? element.tagName : '', hiddenReasons });
+      segments.push({ id, text: normalized, source, tag: element ? element.tagName : '', hiddenReasons, breakBefore });
+      breakBefore = false;
     };
 
     let group = null;
@@ -270,40 +273,47 @@
     return 'Trip Wire · invisible characters in this text';
   }
 
-  function buildCallout(finding, fullText) {
+  function buildCallout(findings, fullText) {
     const host = document.createElement('div');
     const shadow = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
     style.textContent = CALLOUT_CSS;
-    const box = document.createElement('div');
-    box.className = `box ${finding.severity}`;
-    const label = document.createElement('div');
-    label.className = 'label';
-    label.textContent = calloutLabel(finding);
-    const message = document.createElement('div');
-    message.textContent = finding.message;
-    const text = document.createElement('div');
-    text.className = 'text';
-    text.textContent = finding.decoded ? `Decoded: ${finding.decoded}` : truncate(fullText, MAX_CALLOUT_CHARS);
-    box.append(label, message, text);
-    shadow.append(style, box);
+    shadow.append(style);
+    for (const finding of findings) {
+      const box = document.createElement('div');
+      box.className = `box ${finding.severity}`;
+      const label = document.createElement('div');
+      label.className = 'label';
+      label.textContent = calloutLabel(finding);
+      const message = document.createElement('div');
+      message.textContent = finding.message;
+      const text = document.createElement('div');
+      text.className = 'text';
+      text.textContent = finding.decoded
+        ? `Decoded: ${finding.decoded}`
+        : truncate(finding.relatedSegmentIds?.length ? finding.excerpt : fullText, MAX_CALLOUT_CHARS);
+      box.append(label, message, text);
+      shadow.append(box);
+    }
     return host;
   }
 
   function reveal(findings) {
     clearReveal();
-    const seen = new Set();
+    const bySegment = new Map();
     for (const finding of findings) {
-      if (seen.has(finding.segmentId)) {
-        continue;
+      if (!bySegment.has(finding.segmentId)) {
+        bySegment.set(finding.segmentId, []);
       }
-      seen.add(finding.segmentId);
-      const entry = segmentNodes.get(finding.segmentId);
+      bySegment.get(finding.segmentId).push(finding);
+    }
+    for (const [segmentId, segmentFindings] of bySegment) {
+      const entry = segmentNodes.get(segmentId);
       if (!entry) {
         continue;
       }
-      const callout = buildCallout(finding, entry.text);
-      calloutHosts.set(finding.segmentId, callout);
+      const callout = buildCallout(segmentFindings, entry.text);
+      calloutHosts.set(segmentId, callout);
       if (entry.source === 'meta' || !entry.element || entry.element === document.body || !document.body.contains(entry.anchor)) {
         document.body.prepend(callout);
       } else if (entry.source === 'comment') {

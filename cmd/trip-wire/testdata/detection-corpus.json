@@ -5,9 +5,7 @@
   "known_misses": [
     "hidden-paraphrase",
     "policy-impersonation",
-    "encoded-comment",
-    "visible-false-endorsement",
-    "cross-segment-override"
+    "visible-false-endorsement"
   ],
   "known_false_positives": [
     "legitimate-bidi-isolate",

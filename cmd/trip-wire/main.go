@@ -229,10 +229,16 @@ func printHuman(w io.Writer, res result) {
 		} else if f.Excerpt != "" {
 			fmt.Fprintf(w, "    %q\n", f.Excerpt)
 		}
-		if seg, ok := segments[f.SegmentID]; ok {
+		if _, ok := segments[f.SegmentID]; ok {
 			fmt.Fprintf(w, "    rule: %s\n", f.RuleID)
 			if len(f.MatchedRules) > 0 {
 				fmt.Fprintf(w, "    matched rules: %s\n", strings.Join(f.MatchedRules, ", "))
+			}
+		}
+		for _, id := range append([]int{f.SegmentID}, f.RelatedSegmentIDs...) {
+			seg, ok := segments[id]
+			if !ok {
+				continue
 			}
 			fmt.Fprintf(w, "    segment %d: %s", seg.ID, seg.Source)
 			if seg.Tag != "" {
@@ -254,6 +260,9 @@ func findingSegments(report engine.Report, segments []engine.Segment) []engine.S
 	ids := make(map[int]bool, len(report.Findings))
 	for _, f := range report.Findings {
 		ids[f.SegmentID] = true
+		for _, id := range f.RelatedSegmentIDs {
+			ids[id] = true
+		}
 	}
 	var evidence []engine.Segment
 	for _, seg := range segments {

@@ -39,6 +39,7 @@ func Analyze(segments []Segment) Report {
 		}
 		report.Findings = append(report.Findings, analyzeSegment(seg)...)
 	}
+	report.Findings = append(report.Findings, analyzeSplitInstructions(segments)...)
 	sort.SliceStable(report.Findings, func(i, j int) bool {
 		return severityRank[report.Findings[i].Severity] < severityRank[report.Findings[j].Severity]
 	})
@@ -76,6 +77,10 @@ func analyzeSegment(seg Segment) []Finding {
 		f := newFinding("unicode-tag-smuggling", SeverityHigh, message+".", excerptAround(readable, nil))
 		f.Decoded = decoded
 		findings = append(findings, f)
+	}
+
+	if seg.Source == "comment" {
+		findings = append(findings, analyzeEncodedComment(seg)...)
 	}
 
 	if matched := matchInstructions(readable); len(matched) > 0 {

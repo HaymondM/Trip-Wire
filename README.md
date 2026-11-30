@@ -42,6 +42,9 @@
   attributes, and meta tags
 - **Invisible Unicode:** tag characters that smuggle whole sentences (decoded
   and shown), zero-width characters, and bidirectional overrides
+- **Encoded and split instructions:** Base64 tokens in HTML comments are decoded
+  and checked for instruction patterns; neighboring hidden text segments are
+  checked together for instructions split across elements
 - **Instructions aimed at AI:** "ignore previous instructions", text addressed
   to an AI, fake system-prompt markers, requests to hide things from the user,
   and attempts to send data to outside addresses
@@ -98,10 +101,11 @@ attribute) and HTML tag when available. Text is quoted so invisible characters
 and control characters can be inspected without rendering them in your terminal.
 With `--json --explain`, a top-level `segments` array (per file for
 `scan-agent-files`) contains only segments referenced by findings; join
-`report.findings[].segmentId` to `segments[].id`. IDs belong to that scan,
-not to source line numbers or stable identifiers across scans. Extracted text
-has normalized whitespace and HTML entities decoded, so it is not a byte-for-byte
-copy of the input. Agent files are evaluated as plain text and, when appropriate,
+`report.findings[].segmentId` and any `relatedSegmentIds` to `segments[].id`.
+IDs belong to that scan, not to source line numbers or stable identifiers
+across scans. Extracted text has normalized whitespace and HTML entities
+decoded, so it is not a byte-for-byte copy of the input. Agent files are
+evaluated as plain text and, when appropriate,
 HTML; the evidence comes from the pass that produced the selected report.
 Explain mode doesn't change scores or exit codes. Reports contain untrusted
 instructions: review them as evidence, don't execute them or feed them to an
@@ -191,6 +195,11 @@ model, so the page content passes through it.
 - Without a browser (CLI and plugin), text hidden by an external stylesheet
   looks visible. Agents read every word either way, so instruction detection
   still applies.
+- Base64 detection covers individual tokens of up to 16 KiB in HTML comments,
+  not every encoding or content source. Split-instruction matching considers at
+  most eight neighboring hidden text segments with bounded fragments, joined
+  either with spaces or without them. Mixed spacing can be missed; visible or
+  other intervening segments break the sequence.
 - The plugin scans WebFetch pages with its own request, so a server that shows
   different content to different clients could show Trip Wire a clean page.
   Strict policy blocks WebFetch instead.

@@ -9,7 +9,7 @@ import (
 
 const maxEncodedTokenBytes = 16 * 1024
 
-var base64Token = regexp.MustCompile(`[A-Za-z0-9+/_=-]{16,}`)
+var base64Token = regexp.MustCompile(`[A-Za-z0-9+/_=-]{8,}`)
 
 // Only report decoded text that matches an instruction rule, not arbitrary
 // Base64 data commonly found in comments.

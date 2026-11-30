@@ -114,7 +114,7 @@ func isEmojiLike(r rune) bool {
 func countBidiControls(text string) int {
 	count := 0
 	for _, r := range text {
-		if (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069) {
+		if r >= 0x202A && r <= 0x202E {
 			count++
 		}
 	}

@@ -83,7 +83,11 @@ func analyzeSegment(seg Segment) []Finding {
 		findings = append(findings, analyzeEncodedComment(seg)...)
 	}
 
-	if matched := matchInstructions(readable); len(matched) > 0 {
+	matched := matchInstructions(readable)
+	if seg.Source == "text" && !seg.Hidden() {
+		matched = matchVisibleInstructions(readable)
+	}
+	if len(matched) > 0 {
 		severity := SeverityMedium
 		message := "Visible text " + matched[0].description
 		if seg.Hidden() || seg.Source != "text" {
